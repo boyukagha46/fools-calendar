@@ -66,12 +66,12 @@
 
     <footer id="summaryBar" class="summary-bar" aria-live="polite">
       <div class="summary-left">
-        <div id="snapshotControls" class="snapshot-controls" hidden>
+        <div id="snapshotControls" class="snapshot-controls is-hidden" aria-hidden="true">
           <span class="snapshot-pill">
             <span id="snapshotDateText">На —</span>
-            <button id="resetTodayBtn" class="snapshot-reset-btn" type="button" aria-label="Сбросить на сегодня" title="Сбросить на сегодня">×</button>
+            <button id="resetTodayBtn" class="snapshot-reset-btn" type="button" aria-label="Сбросить на сегодня" title="Сбросить на сегодня" tabindex="-1">×</button>
           </span>
-          <button id="openSelectedDayBtn" class="snapshot-open-btn" type="button" aria-label="Открыть день" title="Открыть день">
+          <button id="openSelectedDayBtn" class="snapshot-open-btn" type="button" aria-label="Открыть день" title="Открыть день" tabindex="-1">
             <span aria-hidden="true">+</span>
             <span id="openSelectedDayLabel">Открыть день</span>
           </button>

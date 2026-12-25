@@ -450,13 +450,21 @@ function renderSummaryBar() {
 
   $('summaryBar').classList.toggle('is-snapshot', isSnapshot);
   const snapshotControls = $('snapshotControls');
+  const resetTodayBtn = $('resetTodayBtn');
+  const openSelectedDayBtn = $('openSelectedDayBtn');
   if (isSnapshot) {
     const shortDate = formatShortDate(selectedDateKey, l);
     const displayDate = l === 'ru' && !shortDate.endsWith('мая') ? `${shortDate}.` : shortDate;
     $('snapshotDateText').textContent = t(l, 'snapshotAsOf', { date: displayDate });
-    snapshotControls.hidden = false;
+    snapshotControls.classList.remove('is-hidden');
+    snapshotControls.setAttribute('aria-hidden', 'false');
+    resetTodayBtn.tabIndex = 0;
+    openSelectedDayBtn.tabIndex = 0;
   } else {
-    snapshotControls.hidden = true;
+    snapshotControls.classList.add('is-hidden');
+    snapshotControls.setAttribute('aria-hidden', 'true');
+    resetTodayBtn.tabIndex = -1;
+    openSelectedDayBtn.tabIndex = -1;
   }
 
   $('balanceValue').textContent = formatMoney(currentBalance);
