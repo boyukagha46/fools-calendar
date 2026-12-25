@@ -9,6 +9,7 @@ import {
   getBalanceBreakdown,
   getCategoriesForType,
   getDaySummary,
+  getDaysInMonth,
   getExpenseBadgeStyle,
   getExpenseColor,
   getIncomeBadgeStyle,
@@ -19,6 +20,7 @@ import {
   getReservedAmountForDate,
   mergeStates,
   normalizeCategory,
+  normalizeDeletedDays,
   normalizeQuickTemplates,
   normalizeReservedHistory,
   parseAmount,
@@ -395,5 +397,68 @@ const mergedHist = mergeStates(
   }
 );
 assert.deepEqual(mergedHist.reservedHistory, [{ date: '2026-12-21', amount: 80 }]);
+
+// 16. Tombstones (deletedDays) prevent resurrection on Supabase pull/merge
+const phoneDeleted = mergeStates(
+  {
+    baseBalance: 100,
+    days: {},
+    deletedDays: { '2026-12-10': '2026-12-25T12:00:00.000Z' },
+  },
+  {
+    baseBalance: 100,
+    days: {
+      '2026-12-10': { quickExpense: 15, items: [], updatedAt: '2026-12-25T10:00:00.000Z' },
+      '2026-12-11': { quickExpense: 5, items: [], updatedAt: '2026-12-25T10:00:00.000Z' },
+    },
+    deletedDays: {},
+  },
+  '2026-12-25'
+);
+assert.equal(phoneDeleted.days['2026-12-10'], undefined);
+assert.equal(phoneDeleted.deletedDays['2026-12-10'], '2026-12-25T12:00:00.000Z');
+assert.equal(phoneDeleted.days['2026-12-11'].quickExpense, 5);
+
+// Re-adding a day with a newer updatedAt overrides an older tombstone
+const readded = mergeStates(
+  {
+    baseBalance: 100,
+    days: {
+      '2026-12-10': { quickExpense: 7, items: [], updatedAt: '2026-12-25T13:00:00.000Z' },
+    },
+    deletedDays: {},
+  },
+  phoneDeleted,
+  '2026-12-25'
+);
+assert.equal(readded.days['2026-12-10'].quickExpense, 7);
+assert.equal(readded.deletedDays['2026-12-10'], undefined);
+
+// normalizeDeletedDays ignores invalid keys/timestamps
+assert.deepEqual(normalizeDeletedDays({ bad: '2026-12-25T10:00:00.000Z', '2026-12-01': 'nope' }), {});
+
+// Exact timestamp tie prefers local edit
+const tieMerged = mergeStates(
+  { baseBalance: 10, days: { '2026-12-01': { quickExpense: 3, updatedAt: '2026-12-25T10:00:00.000Z' } } },
+  { baseBalance: 20, days: { '2026-12-01': { quickExpense: 9, updatedAt: '2026-12-25T10:00:00.000Z' } } },
+  '2026-12-25'
+);
+assert.equal(tieMerged.days['2026-12-01'].quickExpense, 3);
+
+// 17. Calendar edge cases: leap year, empty calendar, negative balance
+assert.equal(getDaysInMonth(2024, 1), 29);
+assert.equal(getDaysInMonth(2026, 1), 28);
+const emptyState = createDefaultState('2024-02-29');
+const emptySnap = computeDateSnapshot(emptyState, '2024-02-29');
+assert.equal(emptySnap.balance, 0);
+assert.equal(emptySnap.dailyLimit.remainingDays, 1);
+assert.equal(emptySnap.dailyLimit.amount, 0);
+assert.equal(emptySnap.progress.tomorrowLimit, null);
+
+const negState = createDefaultState('2026-12-25');
+negState.baseBalance = -50;
+negState.dailyLimit = computeDailyLimit(negState, '2026-12-25', { force: true });
+assert.equal(negState.dailyLimit.available, 0);
+assert.equal(negState.dailyLimit.amount, 0);
 
 console.log('ALL_TESTS_PASSED');

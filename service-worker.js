@@ -1,4 +1,4 @@
-const CACHE_NAME = 'fools-calendar-v15';
+const CACHE_NAME = 'fools-calendar-v16';
 const ASSETS = [
   './',
   './index.html',
@@ -35,19 +35,17 @@ self.addEventListener('fetch', (event) => {
   // Do not cache external API calls (e.g. Supabase)
   if (url.origin !== self.location.origin) return;
 
+  // Network-first for same-origin app assets so updates deploy immediately on GitHub Pages
+  // while keeping offline PWA fallback via CacheStorage. Never touches localStorage.
   event.respondWith(
-    caches.match(request).then((cached) => {
-      const fetchPromise = fetch(request)
-        .then((response) => {
-          if (response && response.status === 200) {
-            const clone = response.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(request, clone));
-          }
-          return response;
-        })
-        .catch(() => cached);
-
-      return cached || fetchPromise;
-    })
+    fetch(request)
+      .then((response) => {
+        if (response && response.status === 200) {
+          const clone = response.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put(request, clone));
+        }
+        return response;
+      })
+      .catch(() => caches.match(request))
   );
 });

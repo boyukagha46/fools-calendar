@@ -641,6 +641,19 @@ export function createEmptyDay(dateKey) {
   };
 }
 
+export function normalizeDeletedDays(raw) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
+  const out = {};
+  for (const [key, ts] of Object.entries(raw)) {
+    if (!DATE_KEY_RE.test(key)) continue;
+    const ms = typeof ts === 'string' ? Date.parse(ts) : Number(ts);
+    if (Number.isFinite(ms) && ms > 0) {
+      out[key] = new Date(ms).toISOString();
+    }
+  }
+  return out;
+}
+
 export function createDefaultState(todayKey = getTodayKey()) {
   const state = {
     version: 1,
@@ -654,6 +667,7 @@ export function createDefaultState(todayKey = getTodayKey()) {
     quickTemplatesUpdatedAt: null,
     dailyLimit: null,
     days: {},
+    deletedDays: {},
     updatedAt: new Date(0).toISOString(),
   };
   state.dailyLimit = computeDailyLimit(state, todayKey, { force: true });
@@ -677,48 +691,69 @@ export function generateSyncKey() {
   return 'fc_' + Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
 }
 
-export function mergeStates(local, remote) {
+export function mergeStates(local, remote, fallbackDate = getTodayKey()) {
   if (!remote || typeof remote !== 'object') return local;
   if (!local || typeof local !== 'object') return remote;
 
+  const localDeleted = normalizeDeletedDays(local.deletedDays);
+  const remoteDeleted = normalizeDeletedDays(remote.deletedDays);
   const mergedDays = {};
+  const mergedDeletedDays = {};
+
   const allKeys = new Set([
     ...Object.keys(local.days || {}),
     ...Object.keys(remote.days || {}),
+    ...Object.keys(localDeleted),
+    ...Object.keys(remoteDeleted),
   ]);
 
   for (const key of allKeys) {
     const lDay = local.days?.[key];
     const rDay = remote.days?.[key];
-    if (lDay && !rDay) mergedDays[key] = lDay;
-    else if (!lDay && rDay) mergedDays[key] = rDay;
-    else {
-      const lTime = Date.parse(lDay.updatedAt || 0) || 0;
-      const rTime = Date.parse(rDay.updatedAt || 0) || 0;
-      mergedDays[key] = rTime >= lTime ? rDay : lDay;
+    const lDayTime = lDay ? (Date.parse(lDay.updatedAt || 0) || 0) : -1;
+    const rDayTime = rDay ? (Date.parse(rDay.updatedAt || 0) || 0) : -1;
+    const lDelTime = localDeleted[key] ? (Date.parse(localDeleted[key]) || 0) : -1;
+    const rDelTime = remoteDeleted[key] ? (Date.parse(remoteDeleted[key]) || 0) : -1;
+
+    const latestDelTime = Math.max(lDelTime, rDelTime);
+    const latestDayTime = Math.max(lDayTime, rDayTime);
+
+    // Tombstone wins if deletion is newer than (or equal to) the latest live day record
+    if (latestDelTime >= 0 && latestDelTime >= latestDayTime) {
+      mergedDeletedDays[key] = new Date(latestDelTime).toISOString();
+      continue;
+    }
+
+    if (lDay && !rDay) {
+      mergedDays[key] = lDay;
+    } else if (!lDay && rDay) {
+      mergedDays[key] = rDay;
+    } else if (lDay && rDay) {
+      // On exact timestamp tie, prefer local so recent local edits are not overwritten
+      mergedDays[key] = rDayTime > lDayTime ? rDay : lDay;
     }
   }
 
   const lBaseTime = Date.parse(local.baseBalanceUpdatedAt || local.updatedAt || 0) || 0;
   const rBaseTime = Date.parse(remote.baseBalanceUpdatedAt || remote.updatedAt || 0) || 0;
-  const useRemoteBase = rBaseTime >= lBaseTime;
+  const useRemoteBase = rBaseTime > lBaseTime;
 
   const lReservedTime = Date.parse(local.reservedAmountUpdatedAt || local.updatedAt || 0) || 0;
   const rReservedTime = Date.parse(remote.reservedAmountUpdatedAt || remote.updatedAt || 0) || 0;
-  const useRemoteReserved = rReservedTime >= lReservedTime;
+  const useRemoteReserved = rReservedTime > lReservedTime;
   const chosenReservedSource = useRemoteReserved ? remote : local;
   const mergedReservedHistory = normalizeReservedHistory(
     chosenReservedSource.reservedHistory,
     chosenReservedSource.reservedAmount,
-    getTodayKey()
+    fallbackDate
   );
   const mergedReservedAmount = mergedReservedHistory.length > 0
-    ? getReservedAmountForDate(mergedReservedHistory, getTodayKey())
+    ? getReservedAmountForDate(mergedReservedHistory, fallbackDate)
     : Math.max(0, round2(Number(chosenReservedSource.reservedAmount) || 0));
 
   const lTplTime = Date.parse(local.quickTemplatesUpdatedAt || local.updatedAt || 0) || 0;
   const rTplTime = Date.parse(remote.quickTemplatesUpdatedAt || remote.updatedAt || 0) || 0;
-  const useRemoteTpl = Array.isArray(remote.quickTemplates) && rTplTime >= lTplTime;
+  const useRemoteTpl = Array.isArray(remote.quickTemplates) && rTplTime > lTplTime;
 
   const lLimitTime = Date.parse(local.dailyLimit?.lockedAt || 0) || 0;
   const rLimitTime = Date.parse(remote.dailyLimit?.lockedAt || 0) || 0;
@@ -743,6 +778,7 @@ export function mergeStates(local, remote) {
       : (local.quickTemplatesUpdatedAt || local.updatedAt || null),
     dailyLimit: rLimitTime > lLimitTime ? remote.dailyLimit : local.dailyLimit,
     days: mergedDays,
+    deletedDays: mergedDeletedDays,
     updatedAt: new Date(
       Math.max(Date.parse(local.updatedAt || 0) || 0, Date.parse(remote.updatedAt || 0) || 0, Date.now())
     ).toISOString(),

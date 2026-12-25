@@ -28,7 +28,9 @@ import {
   getTodayKey,
   isDayRecordEmpty,
   isSimpleExpression,
+  mergeStates,
   normalizeCategory,
+  normalizeDeletedDays,
   normalizeQuickTemplates,
   normalizeReservedHistory,
   parseAmount,
@@ -57,6 +59,8 @@ let selectedDateKey = todayKey;
 let state = loadLocalState(todayKey);
 let syncConfig = loadSyncConfig();
 let syncTimer = null;
+let syncInFlight = false;
+let syncQueued = false;
 
 // Ensure daily limit exists and rolls over on new calendar day
 state.dailyLimit = computeDailyLimit(state, todayKey, { force: false });
@@ -692,13 +696,20 @@ function getOrCreateDay(dateKey) {
 }
 
 function finalizeDayChange(dateKey, { incomeChanged = false } = {}) {
+  if (!state.deletedDays || typeof state.deletedDays !== 'object') {
+    state.deletedDays = {};
+  }
   const rec = state.days[dateKey];
   if (rec) {
     if (isDayRecordEmpty(rec)) {
       delete state.days[dateKey];
+      state.deletedDays[dateKey] = new Date().toISOString();
     } else {
       rec.updatedAt = new Date().toISOString();
+      delete state.deletedDays[dateKey];
     }
+  } else {
+    state.deletedDays[dateKey] = new Date().toISOString();
   }
 
   // Only recalculate today's locked daily limit on income/top-up (never on expenses!)
@@ -1460,9 +1471,16 @@ async function runSync({ silent = false } = {}) {
     return;
   }
 
+  if (syncInFlight) {
+    syncQueued = true;
+    return;
+  }
+
+  syncInFlight = true;
   try {
     const result = await syncWithSupabase(state, syncConfig);
-    state = result.state;
+    // Re-merge with current in-memory state so edits made while request was in flight are preserved
+    state = mergeStates(state, result.state, todayKey);
     state.dailyLimit = computeDailyLimit(state, todayKey, { force: false });
     saveLocalState(state);
     syncConfig.lastSyncAt = result.syncedAt;
@@ -1471,6 +1489,12 @@ async function runSync({ silent = false } = {}) {
     if (!silent) showToast(t(lang(), 'toastSyncOk'));
   } catch (err) {
     if (!silent) showToast(t(lang(), 'toastSyncErr', { msg: err.message || 'error' }));
+  } finally {
+    syncInFlight = false;
+    if (syncQueued) {
+      syncQueued = false;
+      runSync({ silent: true });
+    }
   }
 }
 
@@ -1668,6 +1692,7 @@ function bindEvents() {
         reservedAmount: getReservedAmountForDate(importedHistory, todayKey),
         quickTemplates: normalizeQuickTemplates(imported.quickTemplates),
         days: imported.days || {},
+        deletedDays: normalizeDeletedDays(imported.deletedDays),
       };
       state.dailyLimit = computeDailyLimit(state, todayKey, { force: true });
       persist();

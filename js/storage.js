@@ -3,6 +3,7 @@ import {
   getReservedAmountForDate,
   getTodayKey,
   mergeStates,
+  normalizeDeletedDays,
   normalizeQuickTemplates,
   normalizeReservedHistory,
 } from './logic.js';
@@ -31,6 +32,7 @@ export function loadLocalState(todayKey) {
       reservedAmount: getReservedAmountForDate(reservedHistory, todayKey),
       quickTemplates: normalizeQuickTemplates(parsed.quickTemplates),
       days: parsed.days || {},
+      deletedDays: normalizeDeletedDays(parsed.deletedDays),
     };
   } catch {
     return createDefaultState(todayKey);
@@ -110,6 +112,7 @@ export async function importStateFromFile(file) {
     reservedHistory,
     reservedAmount: getReservedAmountForDate(reservedHistory, today),
     quickTemplates: normalizeQuickTemplates(parsed.quickTemplates),
+    deletedDays: normalizeDeletedDays(parsed.deletedDays),
   };
 }
 
@@ -126,10 +129,27 @@ function buildHeaders(anonKey, extra = {}) {
   };
 }
 
+const SYNC_TIMEOUT_MS = 12000;
+
+async function fetchWithTimeout(url, options = {}, timeoutMs = SYNC_TIMEOUT_MS) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(url, { ...options, signal: controller.signal });
+  } catch (err) {
+    if (err?.name === 'AbortError') {
+      throw new Error('Request timed out');
+    }
+    throw err;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /**
  * Two-way merge sync against Supabase PostgREST table (no SDK required).
  * 1. Fetch remote payload for sync_key.
- * 2. Merge local and remote by per-day updatedAt (last-write-wins).
+ * 2. Merge local and remote by per-day updatedAt + deletedDays tombstones.
  * 3. Upsert merged payload back to Supabase.
  */
 export async function syncWithSupabase(localState, config) {
@@ -141,7 +161,7 @@ export async function syncWithSupabase(localState, config) {
   const syncKey = encodeURIComponent(config.syncKey.trim());
   const endpoint = `${baseUrl}/rest/v1/${TABLE_NAME}`;
 
-  const getRes = await fetch(`${endpoint}?sync_key=eq.${syncKey}&select=payload,updated_at`, {
+  const getRes = await fetchWithTimeout(`${endpoint}?sync_key=eq.${syncKey}&select=payload,updated_at`, {
     method: 'GET',
     headers: buildHeaders(config.anonKey),
   });
@@ -156,7 +176,7 @@ export async function syncWithSupabase(localState, config) {
   const merged = remoteState ? mergeStates(localState, remoteState) : { ...localState };
   merged.updatedAt = new Date().toISOString();
 
-  const upsertRes = await fetch(`${endpoint}?on_conflict=sync_key`, {
+  const upsertRes = await fetchWithTimeout(`${endpoint}?on_conflict=sync_key`, {
     method: 'POST',
     headers: buildHeaders(config.anonKey, {
       Prefer: 'resolution=merge-duplicates,return=minimal',
