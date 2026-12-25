@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#1c1c1c" />
+  <meta name="color-scheme" content="dark" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>Fool's Calendar</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="./icons/icon.svg" />
+  <link rel="apple-touch-icon" href="./icons/icon-192.png" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="topbar-left">
+        <button id="prevMonthBtn" class="icon-btn" type="button" aria-label="Previous month">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
+        </button>
+        <h1 id="monthTitle" class="month-title">—</h1>
+        <button id="nextMonthBtn" class="icon-btn" type="button" aria-label="Next month">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
+        </button>
+      </div>
+      <div class="topbar-right">
+        <button id="langBtn" class="pill-btn lang-btn" type="button" aria-label="Switch language">RU</button>
+        <button id="statsBtn" class="icon-btn" type="button" aria-label="Analytics" title="Статистика">
+          <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="6" y1="20" x2="6" y2="14"/>
+            <line x1="12" y1="20" x2="12" y2="8"/>
+            <line x1="18" y1="20" x2="18" y2="4"/>
+          </svg>
+        </button>
+        <button id="calcBtn" class="icon-btn" type="button" aria-label="Calculator" title="Калькулятор">
+          <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="4" y="2" width="16" height="20" rx="3"/>
+            <line x1="8" y1="6" x2="16" y2="6"/>
+            <line x1="8" y1="11" x2="8.01" y2="11"/>
+            <line x1="12" y1="11" x2="12.01" y2="11"/>
+            <line x1="16" y1="11" x2="16.01" y2="11"/>
+            <line x1="8" y1="15" x2="8.01" y2="15"/>
+            <line x1="12" y1="15" x2="12.01" y2="15"/>
+            <line x1="16" y1="15" x2="16" y2="19"/>
+            <line x1="8" y1="19" x2="8.01" y2="19"/>
+            <line x1="12" y1="19" x2="12.01" y2="19"/>
+          </svg>
+        </button>
+        <button id="settingsBtn" class="icon-btn" type="button" aria-label="Settings">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="3"/>
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <div id="quickTemplatesBar" class="quick-templates-bar home-templates-bar" hidden></div>
+
+    <main class="calendar-wrap">
+      <div id="weekdaysRow" class="weekdays" role="row"></div>
+      <div id="calendarGrid" class="calendar-grid" role="grid"></div>
+    </main>
+
+    <footer id="summaryBar" class="summary-bar" aria-live="polite">
+      <div class="summary-left">
+        <div id="snapshotControls" class="snapshot-controls" hidden>
+          <span class="snapshot-pill">
+            <span id="snapshotDateText">На —</span>
+            <button id="resetTodayBtn" class="snapshot-reset-btn" type="button" aria-label="Сбросить на сегодня" title="Сбросить на сегодня">×</button>
+          </span>
+          <button id="openSelectedDayBtn" class="snapshot-open-btn" type="button" aria-label="Открыть день" title="Открыть день">
+            <span aria-hidden="true">+</span>
+            <span id="openSelectedDayLabel">Открыть день</span>
+          </button>
+        </div>
+        <div class="summary-block">
+          <span id="balanceLabel" class="summary-label">Баланс</span>
+          <span id="balanceValue" class="summary-balance num">0 ₼</span>
+        </div>
+        <div class="summary-month">
+          <span class="month-stat income">
+            <span id="incomeMonthLabel" class="month-stat-label">Получено</span>
+            <span id="incomeMonthValue" class="num">+0 ₼</span>
+          </span>
+          <span class="month-stat expense">
+            <span id="spentMonthLabel" class="month-stat-label">Потрачено</span>
+            <span id="spentMonthValue" class="num">-0 ₼</span>
+          </span>
+        </div>
+      </div>
+
+      <div class="summary-right">
+        <div class="limit-head">
+          <span id="dailyLimitLabel" class="summary-label">Можно тратить в день</span>
+          <button id="reserveQuickBtn" class="ghost-icon-btn" type="button" title="Отложить (резерв)">
+            <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3" y="11" width="18" height="10" rx="2"/>
+              <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+            </svg>
+          </button>
+          <button id="refreshLimitBtn" class="ghost-icon-btn" type="button" title="Обновить баланс / пересчитать лимит">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 12a9 9 0 1 1-2.64-6.36"/>
+              <path d="M21 3v6h-6"/>
+            </svg>
+          </button>
+        </div>
+        <div id="dailyLimitValue" class="summary-limit num">0 ₼</div>
+        <div class="daily-progress-row" id="dailyProgressRow">
+          <div class="daily-progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="dailyProgressTrack">
+            <div class="daily-progress-fill is-ok" id="dailyProgressFill" style="width: 0%"></div>
+          </div>
+          <span class="daily-progress-text num" id="dailyProgressText">0.00 / 0.00 ₼</span>
+        </div>
+        <div id="dailyLimitHint" class="summary-hint">—</div>
+        <div id="tomorrowForecast" class="tomorrow-forecast num" hidden></div>
+        <button id="reservedSummaryBtn" class="reserved-summary-btn num" type="button" hidden></button>
+      </div>
+    </footer>
+  </div>
+
+  <!-- Day Modal / Bottom Sheet -->
+  <div id="dayModalBackdrop" class="modal-backdrop" hidden>
+    <section class="modal day-modal" role="dialog" aria-modal="true" aria-labelledby="dayModalTitle">
+      <div class="modal-top">
+        <div class="sheet-handle" aria-hidden="true"></div>
+        <div class="modal-header">
+          <div class="day-nav-header">
+            <div class="day-nav-row">
+              <button id="prevDayBtn" class="icon-btn compact-nav" type="button" aria-label="Previous day">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
+              </button>
+              <h2 id="dayModalTitle" class="modal-title">—</h2>
+              <button id="nextDayBtn" class="icon-btn compact-nav" type="button" aria-label="Next day">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
+              </button>
+            </div>
+            <div id="dayModalTotals" class="day-modal-totals num"></div>
+          </div>
+          <button id="closeDayModalBtn" class="icon-btn" type="button" aria-label="Close">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+          </button>
+        </div>
+
+        <div class="segmented-tabs" id="dayModeTabs" role="tablist" data-index="0">
+          <span class="seg-thumb" aria-hidden="true"></span>
+          <button id="tabQuickBtn" class="seg-tab active" type="button" role="tab" aria-selected="true">Быстрый ввод</button>
+          <button id="tabDetailBtn" class="seg-tab" type="button" role="tab" aria-selected="false">Детальная разбивка</button>
+        </div>
+      </div>
+
+      <!-- Quick Entry Panel -->
+      <div id="quickPanel" class="modal-panel modal-panel-quick">
+        <form id="quickForm" class="quick-form" novalidate>
+          <div class="type-toggle" id="quickTypeToggle" role="group" data-type="expense">
+            <span class="type-thumb" aria-hidden="true"></span>
+            <button type="button" class="type-btn active expense" data-type="expense" id="quickTypeExpense">− Расход</button>
+            <button type="button" class="type-btn income" data-type="income" id="quickTypeIncome">+ Доход</button>
+          </div>
+
+          <div class="amount-field-wrap">
+            <input
+              id="quickAmountInput"
+              class="amount-input num"
+              type="text"
+              inputmode="text"
+              autocomplete="off"
+              placeholder="0.00"
+            />
+            <span class="amount-suffix">₼</span>
+          </div>
+
+          <div class="quick-actions">
+            <button id="quickSaveBtn" type="submit" class="primary-btn">Сохранить</button>
+            <button id="quickClearBtn" type="button" class="secondary-btn" hidden>Очистить</button>
+          </div>
+        </form>
+      </div>
+
+      <!-- Detailed Breakdown Panel: scrollable list + fixed bottom form -->
+      <div id="detailPanel" class="modal-panel modal-panel-detail" hidden>
+        <div class="modal-scroll-area">
+          <div id="unallocatedBanner" class="unallocated-banner" hidden></div>
+          <div id="itemsList" class="items-list"></div>
+        </div>
+
+        <form id="itemForm" class="item-form modal-footer-form" novalidate>
+          <div class="type-toggle compact" id="itemTypeToggle" role="group" data-type="expense">
+            <span class="type-thumb" aria-hidden="true"></span>
+            <button type="button" class="type-btn active expense" data-type="expense" id="itemTypeExpense">− Расход</button>
+            <button type="button" class="type-btn income" data-type="income" id="itemTypeIncome">+ Доход</button>
+          </div>
+
+          <div class="item-inputs-row">
+            <input
+              id="itemTitleInput"
+              class="text-input"
+              type="text"
+              maxlength="60"
+              placeholder="Название (Автобус, Кофе...)"
+              autocomplete="off"
+            />
+            <div class="mini-amount-wrap">
+              <input
+                id="itemAmountInput"
+                class="text-input num"
+                type="text"
+                inputmode="text"
+                placeholder="0.00"
+                autocomplete="off"
+              />
+              <span class="mini-suffix">₼</span>
+            </div>
+          </div>
+
+          <div id="categoryPills" class="category-pills" role="group"></div>
+
+          <div class="quick-actions">
+            <button id="itemSubmitBtn" type="submit" class="primary-btn">Добавить позицию</button>
+            <button id="itemCancelEditBtn" type="button" class="secondary-btn" hidden>Отменить</button>
+          </div>
+        </form>
+      </div>
+    </section>
+  </div>
+
+  <!-- Analytics Modal / Bottom Sheet -->
+  <div id="statsModalBackdrop" class="modal-backdrop" hidden>
+    <section class="modal stats-modal" role="dialog" aria-modal="true" aria-labelledby="statsModalTitle">
+      <div class="modal-top">
+        <div class="sheet-handle" aria-hidden="true"></div>
+        <div class="modal-header">
+          <div class="day-nav-header">
+            <div class="day-nav-row">
+              <button id="statsPrevMonthBtn" class="icon-btn compact-nav" type="button" aria-label="Previous month">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
+              </button>
+              <h2 id="statsModalTitle" class="modal-title">Статистика</h2>
+              <button id="statsNextMonthBtn" class="icon-btn compact-nav" type="button" aria-label="Next month">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
+              </button>
+            </div>
+            <div id="statsSubtitle" class="stats-subtitle num"></div>
+          </div>
+          <button id="closeStatsBtn" class="icon-btn" type="button" aria-label="Close">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <div id="statsContent" class="stats-content modal-scroll-area"></div>
+    </section>
+  </div>
+
+  <!-- Calculator Modal / Bottom Sheet -->
+  <div id="calcModalBackdrop" class="modal-backdrop" hidden>
+    <section class="modal calc-modal" role="dialog" aria-modal="true" aria-labelledby="calcModalTitle">
+      <div class="modal-top">
+        <div class="sheet-handle" aria-hidden="true"></div>
+        <div class="modal-header">
+          <h2 id="calcModalTitle" class="modal-title">Калькулятор</h2>
+          <button id="closeCalcBtn" class="icon-btn" type="button" aria-label="Close">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <div class="calc-display">
+        <div id="calcExpression" class="calc-expression num">&nbsp;</div>
+        <div class="calc-result-row">
+          <div id="calcResult" class="calc-result num">0</div>
+          <button id="calcCopyBtn" class="secondary-btn calc-copy-btn" type="button">Копировать</button>
+        </div>
+      </div>
+
+      <div class="calc-grid" id="calcGrid">
+        <button type="button" class="calc-key fn" data-action="clear">C</button>
+        <button type="button" class="calc-key fn" data-action="backspace" aria-label="Backspace">⌫</button>
+        <button type="button" class="calc-key fn" data-value="%">%</button>
+        <button type="button" class="calc-key op" data-value="÷">÷</button>
+
+        <button type="button" class="calc-key" data-value="7">7</button>
+        <button type="button" class="calc-key" data-value="8">8</button>
+        <button type="button" class="calc-key" data-value="9">9</button>
+        <button type="button" class="calc-key op" data-value="×">×</button>
+
+        <button type="button" class="calc-key" data-value="4">4</button>
+        <button type="button" class="calc-key" data-value="5">5</button>
+        <button type="button" class="calc-key" data-value="6">6</button>
+        <button type="button" class="calc-key op" data-value="−">−</button>
+
+        <button type="button" class="calc-key" data-value="1">1</button>
+        <button type="button" class="calc-key" data-value="2">2</button>
+        <button type="button" class="calc-key" data-value="3">3</button>
+        <button type="button" class="calc-key op" data-value="+">+</button>
+
+        <button type="button" class="calc-key wide" data-value="0">0</button>
+        <button type="button" class="calc-key" data-value=".">.</button>
+        <button type="button" class="calc-key eq" data-action="equals">=</button>
+      </div>
+    </section>
+  </div>
+
+  <!-- Settings Modal / Bottom Sheet -->
+  <div id="settingsModalBackdrop" class="modal-backdrop" hidden>
+    <section class="modal settings-modal" role="dialog" aria-modal="true" aria-labelledby="settingsModalTitle">
+      <div class="modal-top">
+        <div class="sheet-handle" aria-hidden="true"></div>
+        <div class="modal-header">
+          <h2 id="settingsModalTitle" class="modal-title">Настройки</h2>
+          <button id="closeSettingsBtn" class="icon-btn" type="button" aria-label="Close">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <div class="modal-scroll-area settings-scroll">
+        <div class="settings-section first">
+          <h3 id="settingsBalanceTitle" class="section-title">Баланс</h3>
+          <label id="balanceInputLabel" class="field-label" for="manualBalanceInput">Задать текущий баланс (₼)</label>
+          <div class="inline-row">
+            <div class="mini-amount-wrap grow">
+              <input id="manualBalanceInput" class="text-input num" type="text" inputmode="decimal" placeholder="0.00" />
+              <span class="mini-suffix">₼</span>
+            </div>
+            <button id="applyBalanceBtn" class="primary-btn" type="button">Применить баланс</button>
+          </div>
+          <p id="settingsBalanceHint" class="field-hint">Подкорректирует начальную точку и пересчитает дневной лимит на сегодня.</p>
+
+          <label id="reserveInputLabel" class="field-label" for="reserveAmountInput">Отложить (резерв, ₼)</label>
+          <div class="reserve-inputs-row">
+            <div class="mini-amount-wrap">
+              <input id="reserveAmountInput" class="text-input num" type="text" inputmode="decimal" placeholder="0.00" />
+              <span class="mini-suffix">₼</span>
+            </div>
+            <input id="reserveDateInput" class="text-input reserve-date-input num" type="date" aria-label="Действует с даты" />
+            <button id="applyReserveBtn" class="secondary-btn" type="button">Применить</button>
+          </div>
+          <div id="reserveHistoryList" class="reserve-history-list" hidden></div>
+          <p id="settingsReserveHint" class="field-hint">Не учитывается в дневном лимите, но остаётся на общем балансе.</p>
+        </div>
+
+        <div class="settings-section">
+          <h3 id="settingsTemplatesTitle" class="section-title">Быстрые шаблоны</h3>
+          <div id="templatesList" class="templates-list"></div>
+          <form id="templateForm" class="template-form" novalidate>
+            <div class="template-inputs-row">
+              <input id="templateTitleInput" class="text-input" type="text" maxlength="40" placeholder="Название (напр. Кофе)" autocomplete="off" />
+              <div class="mini-amount-wrap">
+                <input id="templateAmountInput" class="text-input num" type="text" inputmode="decimal" placeholder="0.00" autocomplete="off" />
+                <span class="mini-suffix">₼</span>
+              </div>
+            </div>
+            <div class="inline-row">
+              <select id="templateCategorySelect" class="text-input template-select" aria-label="Категория"></select>
+              <button id="addTemplateBtn" class="secondary-btn template-add-btn" type="submit">Добавить</button>
+            </div>
+          </form>
+        </div>
+
+        <div class="settings-section">
+          <h3 id="settingsDataTitle" class="section-title">Резервная копия (офлайн)</h3>
+          <div class="inline-row wrap">
+            <button id="exportJsonBtn" class="secondary-btn" type="button">Экспорт JSON</button>
+            <button id="importJsonBtn" class="secondary-btn" type="button">Импорт JSON</button>
+            <input id="importFileInput" type="file" accept=".json,application/json" hidden />
+          </div>
+        </div>
+
+        <div class="settings-section">
+          <h3 id="settingsSyncTitle" class="section-title">Облачная синхронизация (Supabase)</h3>
+          <label id="supabaseUrlLabel" class="field-label" for="supabaseUrlInput">Supabase URL</label>
+          <input id="supabaseUrlInput" class="text-input" type="url" placeholder="https://xxxx.supabase.co" autocomplete="off" />
+
+          <label id="supabaseKeyLabel" class="field-label" for="supabaseKeyInput">Supabase Anon Key</label>
+          <input id="supabaseKeyInput" class="text-input" type="password" placeholder="eyJhbGciOi..." autocomplete="off" />
+
+          <label id="syncKeyLabel" class="field-label" for="syncKeyInput">Sync Key</label>
+          <div class="inline-row wrap-mobile">
+            <input id="syncKeyInput" class="text-input" type="text" placeholder="fc_..." autocomplete="off" />
+            <div class="inline-row">
+              <button id="generateKeyBtn" class="secondary-btn" type="button">Сгенерировать</button>
+              <button id="copyKeyBtn" class="secondary-btn" type="button">Копировать</button>
+            </div>
+          </div>
+
+          <label class="checkbox-row">
+            <input id="autoSyncCheckbox" type="checkbox" />
+            <span id="autoSyncLabel">Автосинхронизация при изменениях</span>
+          </label>
+
+          <p id="syncStatusText" class="field-hint">—</p>
+          <p id="syncSetupNote" class="field-hint muted">SQL-схема находится в файле supabase/schema.sql.</p>
+        </div>
+      </div>
+
+      <div class="modal-footer-bar">
+        <button id="saveSyncBtn" class="secondary-btn" type="button">Сохранить настройки</button>
+        <button id="syncNowBtn" class="primary-btn" type="button">Синхронизировать сейчас</button>
+      </div>
+    </section>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toastContainer" class="toast-container" aria-live="assertive" aria-atomic="true"></div>
+
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>
