@@ -412,10 +412,14 @@ function renderSummaryBar() {
 
   const reservedBtn = $('reservedSummaryBtn');
   if (reserved > 0) {
-    reservedBtn.hidden = false;
     reservedBtn.textContent = `${t(l, 'reservedLabel')}: ${reserved.toFixed(2)} ₼`;
+    reservedBtn.classList.remove('is-hidden');
+    reservedBtn.setAttribute('aria-hidden', 'false');
+    reservedBtn.tabIndex = 0;
   } else {
-    reservedBtn.hidden = true;
+    reservedBtn.classList.add('is-hidden');
+    reservedBtn.setAttribute('aria-hidden', 'true');
+    reservedBtn.tabIndex = -1;
   }
 
   // Daily progress bar & live forecast for next day
@@ -427,14 +431,16 @@ function renderSummaryBar() {
 
   const forecastEl = $('tomorrowForecast');
   if (progress.remainingAfterToday > 0 && progress.tomorrowLimit !== null) {
-    forecastEl.hidden = false;
     forecastEl.classList.toggle('is-over', progress.isOverLimit);
     forecastEl.textContent = t(l, isSnapshot ? 'forecastNextDay' : 'forecastTomorrow', {
       amount: progress.tomorrowLimit.toFixed(2),
       days: progress.remainingAfterToday,
     });
+    forecastEl.classList.remove('is-hidden');
+    forecastEl.setAttribute('aria-hidden', 'false');
   } else {
-    forecastEl.hidden = true;
+    forecastEl.classList.add('is-hidden');
+    forecastEl.setAttribute('aria-hidden', 'true');
   }
 }
 

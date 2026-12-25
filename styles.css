@@ -372,6 +372,7 @@ select:focus-visible {
 .summary-bar {
   position: relative;
   width: 100%;
+  min-height: 132px;
   margin-top: 4px;
   flex-shrink: 0;
   background: rgba(36, 36, 36, 0.92);
@@ -485,6 +486,7 @@ select:focus-visible {
   font-size: 18px;
   font-weight: 600;
   color: var(--text);
+  transition: color 180ms ease;
 }
 
 .summary-month {
@@ -548,6 +550,7 @@ select:focus-visible {
   letter-spacing: -0.02em;
   line-height: 1.1;
   color: var(--text);
+  transition: color 180ms ease;
 }
 
 .summary-limit.negative {
@@ -557,6 +560,7 @@ select:focus-visible {
 .summary-hint {
   font-size: 11px;
   color: var(--text-dim);
+  transition: color 180ms ease;
 }
 
 .daily-progress-row {
@@ -582,7 +586,7 @@ select:focus-visible {
   height: 100%;
   border-radius: 999px;
   width: 0%;
-  transition: width 250ms var(--ease-smooth), background-color 200ms ease;
+  transition: width 220ms ease, background-color 200ms ease;
 }
 
 .daily-progress-fill.is-ok {
@@ -602,29 +606,42 @@ select:focus-visible {
   color: var(--text-dim);
   white-space: nowrap;
   flex-shrink: 0;
+  transition: color 180ms ease;
 }
 
 .tomorrow-forecast {
   font-size: 11px;
+  line-height: 1.35;
+  min-height: 15px;
   color: var(--text-muted);
   text-align: right;
+  opacity: 1;
+  transform: translateY(0);
+  transition: opacity 180ms ease, transform 180ms ease, color 180ms ease;
 }
 
 .tomorrow-forecast.is-over {
   color: var(--red-soft);
 }
 
-.tomorrow-forecast[hidden] {
-  display: none;
+.tomorrow-forecast.is-hidden {
+  opacity: 0;
+  transform: translateY(4px);
+  pointer-events: none;
+  user-select: none;
 }
 
 .reserved-summary-btn {
   font-size: 11px;
+  line-height: 1.35;
+  min-height: 19px;
   color: var(--text-muted);
   padding: 2px 6px;
   margin-right: -6px;
   border-radius: 6px;
-  transition: background 140ms ease, color 140ms ease;
+  opacity: 1;
+  transform: translateY(0);
+  transition: opacity 180ms ease, transform 180ms ease, background 140ms ease, color 140ms ease;
 }
 
 .reserved-summary-btn:hover {
@@ -632,8 +649,10 @@ select:focus-visible {
   color: var(--text);
 }
 
-.reserved-summary-btn[hidden] {
-  display: none;
+.reserved-summary-btn.is-hidden {
+  opacity: 0;
+  transform: translateY(4px);
+  pointer-events: none;
 }
 
 /* Modals with fixed header/footer & scrollable inner area */
@@ -1809,6 +1828,7 @@ select:focus-visible {
   }
 
   .summary-bar {
+    min-height: 118px;
     margin-top: 6px;
     padding: 10px 14px;
     gap: 10px;
@@ -1840,6 +1860,12 @@ select:focus-visible {
 
   .tomorrow-forecast {
     font-size: 10px;
+    min-height: 14px;
+  }
+
+  .reserved-summary-btn {
+    font-size: 10px;
+    min-height: 17px;
   }
 
   .summary-month {
