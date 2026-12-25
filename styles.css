@@ -372,7 +372,7 @@ select:focus-visible {
 .summary-bar {
   position: relative;
   width: 100%;
-  min-height: 152px;
+  min-height: 162px;
   margin-top: 4px;
   flex-shrink: 0;
   background: rgba(36, 36, 36, 0.92);
@@ -384,7 +384,7 @@ select:focus-visible {
   padding: 10px 18px 12px;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
   overflow: hidden;
   transition: border-color 180ms ease;
 }
@@ -394,10 +394,10 @@ select:focus-visible {
 }
 
 .summary-columns {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: end;
+  gap: 12px;
   width: 100%;
   min-width: 0;
 }
@@ -405,14 +405,14 @@ select:focus-visible {
 .snapshot-controls {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   width: 100%;
   min-width: 0;
+  min-height: 32px;
   flex-wrap: nowrap;
   white-space: nowrap;
   overflow-x: auto;
   scrollbar-width: none;
-  min-height: 24px;
   opacity: 1;
   pointer-events: auto;
   transform: translateY(0);
@@ -553,8 +553,8 @@ select:focus-visible {
   display: flex;
   flex-direction: column;
   align-items: flex-end;
+  text-align: right;
   gap: 2px;
-  flex: 0 1 auto;
   min-width: 0;
 }
 
@@ -1893,10 +1893,10 @@ select:focus-visible {
   }
 
   .summary-bar {
-    min-height: 138px;
+    min-height: 146px;
     margin-top: 6px;
     padding: 8px 14px 10px;
-    gap: 5px;
+    gap: 6px;
   }
 
   .summary-columns {
@@ -1904,8 +1904,8 @@ select:focus-visible {
   }
 
   .snapshot-controls {
-    gap: 5px;
-    min-height: 22px;
+    gap: 6px;
+    min-height: 28px;
   }
 
   .snapshot-pill,
@@ -1937,7 +1937,8 @@ select:focus-visible {
   }
 
   .daily-progress-row {
-    min-width: 140px;
+    min-width: 0;
+    width: 100%;
     max-width: 185px;
     gap: 6px;
   }

@@ -1,10 +1,10 @@
-const CACHE_NAME = 'fools-calendar-v22';
+const CACHE_NAME = 'fools-calendar-v23';
 const ASSETS = [
   './',
   './index.html',
-  './styles.css',
+  './styles.css?v=23',
   './manifest.json',
-  './js/app.js',
+  './js/app.js?v=23',
   './js/i18n.js',
   './js/logic.js',
   './js/storage.js',
