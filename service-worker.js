@@ -1,4 +1,4 @@
-const CACHE_NAME = 'fools-calendar-v16';
+const CACHE_NAME = 'fools-calendar-v17';
 const ASSETS = [
   './',
   './index.html',

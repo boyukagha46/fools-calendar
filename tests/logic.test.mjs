@@ -461,4 +461,43 @@ negState.dailyLimit = computeDailyLimit(negState, '2026-12-25', { force: true })
 assert.equal(negState.dailyLimit.available, 0);
 assert.equal(negState.dailyLimit.amount, 0);
 
+// 18. Regression: stale zero dailyLimit from fresh startup / Supabase merge
+// Scenario: Dec 25, balance 183.96, spent today 10.00 (basis = 193.96),
+// reserved = 146.82 -> tomorrow forecast = (183.96 - 146.82) / 6 = 6.19/day,
+// today limit MUST recalculate to (193.96 - 146.82) / 7 = 6.73/day even with force: false.
+const staleState = createDefaultState('2026-12-25');
+staleState.dailyLimit = {
+  date: '2026-12-25',
+  amount: 0,
+  basis: 0,
+  reserved: 0,
+  available: 0,
+  remainingDays: 7,
+  lockedAt: '2026-12-25T04:00:00.000Z',
+};
+staleState.baseBalance = 0;
+staleState.reservedHistory = [{ date: '2026-12-21', amount: 146.82 }];
+staleState.reservedAmount = 146.82;
+staleState.days = {
+  '2026-12-10': { quickIncome: 313.6, quickExpense: 119.64, items: [] },
+  '2026-12-25': { quickIncome: 0, quickExpense: 10, items: [] },
+};
+staleState.dailyLimit = computeDailyLimit(staleState, '2026-12-25', { force: false });
+assert.equal(staleState.dailyLimit.basis, 193.96);
+assert.equal(staleState.dailyLimit.reserved, 146.82);
+assert.equal(staleState.dailyLimit.available, 47.14);
+assert.equal(staleState.dailyLimit.amount, 6.73);
+const staleProg = computeTodayProgressAndForecast(staleState, '2026-12-25');
+assert.equal(staleProg.dailyLimit, 6.73);
+assert.equal(staleProg.spentToday, 10);
+assert.equal(staleProg.status, 'over');
+assert.equal(staleProg.tomorrowLimit, 6.19);
+
+// Adding another expense today must NOT shrink the recalculated daily limit
+const lockedTimestamp = staleState.dailyLimit.lockedAt;
+staleState.days['2026-12-25'].quickExpense = 15;
+const afterExpenseLimit = computeDailyLimit(staleState, '2026-12-25', { force: false });
+assert.equal(afterExpenseLimit.amount, 6.73);
+assert.equal(afterExpenseLimit.lockedAt, lockedTimestamp);
+
 console.log('ALL_TESTS_PASSED');

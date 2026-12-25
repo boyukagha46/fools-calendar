@@ -712,8 +712,9 @@ function finalizeDayChange(dateKey, { incomeChanged = false } = {}) {
     state.deletedDays[dateKey] = new Date().toISOString();
   }
 
-  // Only recalculate today's locked daily limit on income/top-up (never on expenses!)
-  if (incomeChanged && dateKey === todayKey) {
+  // Recalculate today's daily limit on today's income/top-up or any past-day edit
+  // (never shrinks from today's expenses because basis excludes todayExpense)
+  if ((incomeChanged && dateKey === todayKey) || dateKey < todayKey) {
     state.dailyLimit = computeDailyLimit(state, todayKey, { force: true });
   }
 

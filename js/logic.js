@@ -514,11 +514,6 @@ export function getBalanceBreakdown(state, todayKey = getTodayKey()) {
  * after an income/top-up, or when the user manually triggers refresh/balance update.
  */
 export function computeDailyLimit(state, todayKey = getTodayKey(), { force = false } = {}) {
-  const existing = state.dailyLimit;
-  if (!force && existing && existing.date === todayKey && typeof existing.amount === 'number') {
-    return existing;
-  }
-
   const { year, monthIndex, day } = parseDateKey(todayKey);
   const daysInMonth = getDaysInMonth(year, monthIndex);
   const remainingDays = Math.max(1, daysInMonth - day + 1);
@@ -527,6 +522,20 @@ export function computeDailyLimit(state, todayKey = getTodayKey(), { force = fal
   const reserved = getReservedAmountForDate(state, todayKey);
   const available = Math.max(0, round2(basis - reserved));
   const amount = round2(available / remainingDays);
+
+  const existing = state.dailyLimit;
+  const isFreshMatch =
+    existing &&
+    existing.date === todayKey &&
+    typeof existing.amount === 'number' &&
+    existing.remainingDays === remainingDays &&
+    existing.basis === basis &&
+    existing.reserved === reserved &&
+    existing.available === available;
+
+  if (!force && isFreshMatch) {
+    return existing;
+  }
 
   return {
     date: todayKey,
