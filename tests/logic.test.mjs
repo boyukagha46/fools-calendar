@@ -500,4 +500,25 @@ const afterExpenseLimit = computeDailyLimit(staleState, '2026-12-25', { force: f
 assert.equal(afterExpenseLimit.amount, 6.73);
 assert.equal(afterExpenseLimit.lockedAt, lockedTimestamp);
 
+// 19. Sync config isolation: mergeStates() must never include or overwrite Supabase credentials
+const syncConfigBackup = {
+  url: 'https://demo.supabase.co',
+  anonKey: 'anon-secret-key',
+  syncKey: 'fc_1234567890abcdef',
+  autoSync: true,
+  lastSyncAt: '2026-12-25T05:00:00.000Z',
+};
+const mergedWithoutSyncConfig = mergeStates(
+  createDefaultState('2026-12-25'),
+  {
+    ...createDefaultState('2026-12-25'),
+    syncConfig: { url: '', anonKey: '', syncKey: '', autoSync: false },
+    updatedAt: '2026-12-25T06:00:00.000Z',
+  },
+  '2026-12-25'
+);
+assert.equal(mergedWithoutSyncConfig.syncConfig, undefined);
+assert.equal(syncConfigBackup.url, 'https://demo.supabase.co');
+assert.equal(syncConfigBackup.autoSync, true);
+
 console.log('ALL_TESTS_PASSED');

@@ -708,11 +708,19 @@ select:focus-visible {
   transition: transform 180ms var(--ease-smooth), opacity 160ms var(--ease-smooth);
 }
 
+.modal-backdrop.is-dragging,
+.modal-backdrop.is-dragging .modal {
+  transition: none !important;
+}
+
 .modal-top {
   flex-shrink: 0;
   display: flex;
   flex-direction: column;
   gap: 12px;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
 }
 
 .modal-scroll-area {
@@ -720,6 +728,8 @@ select:focus-visible {
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
+  overscroll-behavior-y: contain;
+  -webkit-overflow-scrolling: touch;
   padding: 2px 4px 2px 2px;
 }
 
@@ -744,11 +754,12 @@ select:focus-visible {
 
 .sheet-handle {
   display: none;
-  width: 36px;
+  width: 38px;
   height: 4px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.2);
-  margin: -4px auto 0;
+  background: rgba(255, 255, 255, 0.24);
+  margin: -2px auto 2px;
+  touch-action: none;
 }
 
 .modal-header {

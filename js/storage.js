@@ -152,7 +152,7 @@ async function fetchWithTimeout(url, options = {}, timeoutMs = SYNC_TIMEOUT_MS) 
  * 2. Merge local and remote by per-day updatedAt + deletedDays tombstones.
  * 3. Upsert merged payload back to Supabase.
  */
-export async function syncWithSupabase(localState, config) {
+export async function syncWithSupabase(localState, config, { keepalive = false } = {}) {
   if (!isSyncConfigured(config)) {
     throw new Error('Missing Supabase config');
   }
@@ -164,6 +164,7 @@ export async function syncWithSupabase(localState, config) {
   const getRes = await fetchWithTimeout(`${endpoint}?sync_key=eq.${syncKey}&select=payload,updated_at`, {
     method: 'GET',
     headers: buildHeaders(config.anonKey),
+    keepalive: Boolean(keepalive),
   });
 
   if (!getRes.ok) {
@@ -176,16 +177,20 @@ export async function syncWithSupabase(localState, config) {
   const merged = remoteState ? mergeStates(localState, remoteState) : { ...localState };
   merged.updatedAt = new Date().toISOString();
 
+  const body = JSON.stringify({
+    sync_key: config.syncKey.trim(),
+    payload: merged,
+    updated_at: merged.updatedAt,
+  });
+  const canKeepalive = Boolean(keepalive) && body.length < 60000;
+
   const upsertRes = await fetchWithTimeout(`${endpoint}?on_conflict=sync_key`, {
     method: 'POST',
     headers: buildHeaders(config.anonKey, {
       Prefer: 'resolution=merge-duplicates,return=minimal',
     }),
-    body: JSON.stringify({
-      sync_key: config.syncKey.trim(),
-      payload: merged,
-      updated_at: merged.updatedAt,
-    }),
+    body,
+    keepalive: canKeepalive,
   });
 
   if (!upsertRes.ok) {

@@ -61,6 +61,8 @@ let syncConfig = loadSyncConfig();
 let syncTimer = null;
 let syncInFlight = false;
 let syncQueued = false;
+let hasPendingSync = false;
+let lastAutoPullAt = 0;
 
 // Ensure daily limit exists and rolls over on new calendar day
 state.dailyLimit = computeDailyLimit(state, todayKey, { force: false });
@@ -96,10 +98,12 @@ function persist({ triggerSync = true } = {}) {
   state.updatedAt = new Date().toISOString();
   saveLocalState(state);
   if (triggerSync && syncConfig.autoSync && isSyncConfigured(syncConfig)) {
+    hasPendingSync = true;
     clearTimeout(syncTimer);
     syncTimer = setTimeout(() => {
+      syncTimer = null;
       runSync({ silent: true });
-    }, 1200);
+    }, 450);
   }
 }
 
@@ -180,6 +184,92 @@ function animateCloseModal(backdrop, onDone = null) {
     if (onDone) onDone();
   }, 220);
   modalCloseTimers.set(backdrop, timer);
+}
+
+// Mobile bottom-sheet swipe-down-to-close gesture
+function attachSheetSwipeToClose(backdrop, closeFn) {
+  const modal = backdrop?.querySelector('.modal');
+  if (!backdrop || !modal) return;
+
+  let startY = 0;
+  let startX = 0;
+  let startTime = 0;
+  let currentDy = 0;
+  let dragging = false;
+  let lockedOut = false;
+  let startedInHeader = false;
+  let scrollArea = null;
+
+  const isMobileSheet = () => window.matchMedia('(max-width: 640px)').matches;
+
+  modal.addEventListener('touchstart', (e) => {
+    if (!isMobileSheet() || backdrop.hidden || e.touches.length !== 1) return;
+    const target = e.target;
+    startedInHeader = Boolean(target?.closest?.('.modal-top'));
+    if (!startedInHeader && target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)) {
+      lockedOut = true;
+      return;
+    }
+    scrollArea = startedInHeader ? null : (target?.closest?.('.modal-scroll-area') || null);
+    startY = e.touches[0].clientY;
+    startX = e.touches[0].clientX;
+    startTime = Date.now();
+    currentDy = 0;
+    dragging = false;
+    lockedOut = false;
+  }, { passive: true });
+
+  modal.addEventListener('touchmove', (e) => {
+    if (lockedOut || !isMobileSheet() || backdrop.hidden || e.touches.length !== 1) return;
+    const dy = e.touches[0].clientY - startY;
+    const dx = e.touches[0].clientX - startX;
+
+    if (!dragging) {
+      if (Math.abs(dy) < 6 && Math.abs(dx) < 6) return;
+      if (dy <= 0 || Math.abs(dx) > Math.abs(dy) * 1.2) {
+        lockedOut = true;
+        return;
+      }
+      if (!startedInHeader && scrollArea && scrollArea.scrollTop > 0) {
+        lockedOut = true;
+        return;
+      }
+      dragging = true;
+      backdrop.classList.add('is-dragging');
+    }
+
+    if (e.cancelable) e.preventDefault();
+    currentDy = Math.max(0, dy);
+    modal.style.transform = `translateY(${currentDy}px)`;
+    const progress = Math.min(1, currentDy / Math.max(240, modal.offsetHeight * 0.7));
+    backdrop.style.opacity = String(Math.max(0.15, 1 - progress * 0.85));
+  }, { passive: false });
+
+  const finishGesture = () => {
+    if (!dragging) {
+      lockedOut = false;
+      return;
+    }
+    dragging = false;
+    lockedOut = false;
+
+    const elapsed = Math.max(1, Date.now() - startTime);
+    const velocity = currentDy / elapsed;
+    const shouldClose = currentDy >= 90 || (currentDy >= 36 && velocity >= 0.45);
+
+    backdrop.classList.remove('is-dragging');
+    void modal.offsetWidth;
+    modal.style.transform = '';
+    backdrop.style.opacity = '';
+    currentDy = 0;
+
+    if (shouldClose) {
+      closeFn();
+    }
+  };
+
+  modal.addEventListener('touchend', finishGesture, { passive: true });
+  modal.addEventListener('touchcancel', finishGesture, { passive: true });
 }
 
 // Rendering
@@ -1380,6 +1470,7 @@ function deleteReserveHistoryEntry(dateStr) {
 }
 
 function openSettingsModal({ focusReserve = false } = {}) {
+  syncConfig = loadSyncConfig();
   const { currentBalance } = getBalanceBreakdown(state, todayKey);
   $('manualBalanceInput').value = String(currentBalance);
   $('reserveAmountInput').value = String(getReservedAmountForDate(state, todayKey));
@@ -1461,8 +1552,10 @@ function applyReservedAmount() {
 }
 
 function saveSyncFields() {
+  // Never overwrite saved syncConfig from unpopulated inputs while Settings modal is closed
+  if ($('settingsModalBackdrop').hidden) return;
   syncConfig = {
-    ...syncConfig,
+    ...loadSyncConfig(),
     url: $('supabaseUrlInput').value.trim(),
     anonKey: $('supabaseKeyInput').value.trim(),
     syncKey: $('syncKeyInput').value.trim(),
@@ -1471,8 +1564,7 @@ function saveSyncFields() {
   saveSyncConfig(syncConfig);
 }
 
-async function runSync({ silent = false } = {}) {
-  saveSyncFields();
+async function runSync({ silent = false, keepalive = false } = {}) {
   if (!isSyncConfigured(syncConfig)) {
     if (!silent) showToast(t(lang(), 'toastSyncMissing'));
     return;
@@ -1483,18 +1575,23 @@ async function runSync({ silent = false } = {}) {
     return;
   }
 
+  clearTimeout(syncTimer);
+  syncTimer = null;
+  hasPendingSync = false;
   syncInFlight = true;
   try {
-    const result = await syncWithSupabase(state, syncConfig);
+    const result = await syncWithSupabase(state, syncConfig, { keepalive });
     // Re-merge with current in-memory state so edits made while request was in flight are preserved
     state = mergeStates(state, result.state, todayKey);
     state.dailyLimit = computeDailyLimit(state, todayKey, { force: false });
     saveLocalState(state);
     syncConfig.lastSyncAt = result.syncedAt;
     saveSyncConfig(syncConfig);
+    lastAutoPullAt = Date.now();
     renderAll();
     if (!silent) showToast(t(lang(), 'toastSyncOk'));
   } catch (err) {
+    if (keepalive) hasPendingSync = true;
     if (!silent) showToast(t(lang(), 'toastSyncErr', { msg: err.message || 'error' }));
   } finally {
     syncInFlight = false;
@@ -1503,6 +1600,23 @@ async function runSync({ silent = false } = {}) {
       runSync({ silent: true });
     }
   }
+}
+
+function triggerAutoSyncPull({ force = false } = {}) {
+  if (!syncConfig.autoSync || !isSyncConfigured(syncConfig)) return;
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+  const nowMs = Date.now();
+  if (!force && !hasPendingSync && nowMs - lastAutoPullAt < 4000) return;
+  lastAutoPullAt = nowMs;
+  runSync({ silent: true });
+}
+
+function flushPendingSyncOnHide() {
+  if (!syncConfig.autoSync || !isSyncConfigured(syncConfig)) return;
+  if (!hasPendingSync && !syncTimer) return;
+  clearTimeout(syncTimer);
+  syncTimer = null;
+  runSync({ silent: true, keepalive: true });
 }
 
 function navigateMonth(delta) {
@@ -1728,9 +1842,21 @@ function bindEvents() {
   $('saveSyncBtn').addEventListener('click', () => {
     saveSyncFields();
     showToast(t(lang(), 'save'));
+    if (syncConfig.autoSync && isSyncConfigured(syncConfig)) {
+      triggerAutoSyncPull({ force: true });
+    }
   });
 
-  $('syncNowBtn').addEventListener('click', () => runSync({ silent: false }));
+  $('syncNowBtn').addEventListener('click', () => {
+    saveSyncFields();
+    runSync({ silent: false });
+  });
+
+  // Mobile swipe-down-to-close for all bottom sheets
+  attachSheetSwipeToClose($('dayModalBackdrop'), closeDayModal);
+  attachSheetSwipeToClose($('statsModalBackdrop'), closeStatsModal);
+  attachSheetSwipeToClose($('calcModalBackdrop'), closeCalcModal);
+  attachSheetSwipeToClose($('settingsModalBackdrop'), closeSettingsModal);
 
   // Keyboard shortcuts: Escape, Left/Right, plus Calculator keys
   document.addEventListener('keydown', (e) => {
@@ -1827,9 +1953,19 @@ function bindEvents() {
     }
   };
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible') checkRollover();
+    if (document.visibilityState === 'visible') {
+      checkRollover();
+      triggerAutoSyncPull();
+    } else if (document.visibilityState === 'hidden') {
+      flushPendingSyncOnHide();
+    }
   });
-  window.addEventListener('focus', checkRollover);
+  window.addEventListener('focus', () => {
+    checkRollover();
+    triggerAutoSyncPull();
+  });
+  window.addEventListener('online', () => triggerAutoSyncPull({ force: true }));
+  window.addEventListener('pagehide', flushPendingSyncOnHide);
 }
 
 // Service Worker registration
@@ -1844,3 +1980,4 @@ function registerServiceWorker() {
 bindEvents();
 renderAll();
 registerServiceWorker();
+triggerAutoSyncPull({ force: true });
